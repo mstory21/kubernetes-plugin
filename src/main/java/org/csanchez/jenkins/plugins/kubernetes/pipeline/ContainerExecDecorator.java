@@ -92,6 +92,16 @@ public class ContainerExecDecorator extends LauncherDecorator implements Seriali
     /** maximum backoff time for retrying failed websocket connection  */
     private static final int WEBSOCKET_CONNECTION_MAX_RETRY_BACKOFF =
             Integer.getInteger(WEBSOCKET_CONNECTION_MAX_RETRY_BACKOFF_SYSTEM_PROPERTY, 30);
+    private static final String READY_WAIT_TIMEOUT_SECONDS_SYSTEM_PROPERTY =
+            ContainerExecDecorator.class.getName() + ".readyWaitTimeoutSeconds";
+    /**
+     * Time in seconds to cap {@code PodOperationUtil.waitUntilReadyOrTerminal} when issuing exec
+     * against a container. The fabric8 default ({@code 0}) means "wait indefinitely", which can
+     * pin caller threads (e.g. gerrit-trigger receivers cancelling builds) when the target pod is
+     * gone or never becomes Ready. Set to a positive value to opt in to a bounded wait.
+     */
+    private static final int READY_WAIT_TIMEOUT_SECONDS =
+            Integer.getInteger(READY_WAIT_TIMEOUT_SECONDS_SYSTEM_PROPERTY, 0);
 
     private static final String COOKIE_VAR = "JENKINS_SERVER_COOKIE";
 
@@ -475,6 +485,7 @@ public class ContainerExecDecorator extends LauncherDecorator implements Seriali
                         ExecWatch watch = nodeContext
                                 .getPodResource()
                                 .inContainer(containerName)
+                                .withReadyWaitTimeout(READY_WAIT_TIMEOUT_SECONDS * 1000)
                                 .redirectingInput(STDIN_BUFFER_SIZE) // JENKINS-50429
                                 .writingOutput(stream)
                                 .writingError(stream)
